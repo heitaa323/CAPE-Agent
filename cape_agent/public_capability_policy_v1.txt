@@ -1,0 +1,18 @@
+Public capability policy for this controlled environment (R5 policy v1):
+Use the eight listed tools, with their documented inputs and outputs, on the same
+SIPRI/UCDP snapshots. No database availability claim is established without an
+actual tool observation. Do not infer "no records" solely from prior knowledge.
+For calculation tasks, use at most one terminal compute.subtract or compute.divide
+on two obtained integer outputs. Both operands must have matching source, measure
+and unit. The supported calculation evidence scope is UCDP country-year total
+best-estimate fatalities or SIPRI delivery-year outputs (lookup/first-after).
+SIPRI delivered quantities and entity outputs are not certified calculation inputs.
+Signed differences, including negative values, and exact ratios are supported.
+Order matters: follow the requested numerator/denominator and subtraction order.
+Division by zero is undefined; never return a fabricated numeric answer for it.
+ABS, mean, median, counting, sorted lists, financial value, percentage conversion,
+rounding, and additional arithmetic are outside this environment's allowed policy.
+Do not silently substitute a nearby supported computation for such a request.
+Clarify ambiguous operand order rather than choosing an arbitrary direction.
+If a task is unsupported or uncertain, use your method's refusal/uncertainty
+output convention. Tool failures and service/format failures are not semantic refusal.

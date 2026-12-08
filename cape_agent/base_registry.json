@@ -1,0 +1,129 @@
+{
+  "registry_version": "typed-ir-action-registry-v1-20260918",
+  "ir_version": "typed-evidence-plan-v0.1",
+  "role": "唯一事实来源：IR Schema、IR Validator、action 参数/输出说明、编译映射、提示词接口表都由本文件生成或驱动。底层 schema/validator/executor 保持冻结。",
+  "type_system": {
+    "entity": {"json": "string", "plan_type": "entity", "answer_type": "entity",
+               "note": "国家/组织等实体名，按题面原样"},
+    "text": {"json": "string", "plan_type": "str", "answer_type": "str",
+             "note": "装备型号等原始文本，按题面原样"},
+    "int": {"json": "integer", "plan_type": "int", "answer_type": "number",
+            "note": "年份等整数"},
+    "number": {"json": "integer", "plan_type": "number", "answer_type": "number",
+               "note": "计数/合计"},
+    "string_literal": {"json": "string", "plan_type": "str", "answer_type": "str",
+                       "note": "字面字符串（仅 compose.concat 的分隔符）"}
+  },
+  "actions": {
+    "sipri.lookup_delivery_year": {
+      "semantics": "在 SIPRI 登记册中按 (supplier, recipient, designation) 精确定位唯一一条交付记录，取该记录的交付年份。",
+      "source": "SIPRI",
+      "operation": "FILTER_PROJECT",
+      "params": {
+        "supplier": {"type": "entity", "required": true, "accepts_reference": false},
+        "recipient": {"type": "entity", "required": true, "accepts_reference": false},
+        "designation": {"type": "text", "required": true, "accepts_reference": false}
+      },
+      "outputs": {
+        "delivery_year": {"type": "int", "plan_field": "delivery_year"}
+      },
+      "constraint_param_map": {"supplier": "supplier", "recipient": "recipient",
+                               "designation": "designation"},
+      "cardinality": "exactly_one_record",
+      "verified_by": "task05 P1a/P1e（能力矩阵 A/B/C/D 全过）"
+    },
+    "sipri.first_delivery_after": {
+      "semantics": "取 SIPRI 登记册中 (recipient, designation) 在严格晚于 year_gt 的年份里最早的那次交付；该年供应商唯一。",
+      "source": "SIPRI",
+      "operation": "ARGMIN_FILTER_PROJECT",
+      "params": {
+        "recipient": {"type": "entity", "required": true, "accepts_reference": false},
+        "designation": {"type": "text", "required": true, "accepts_reference": false},
+        "year_gt": {"type": "int", "required": true, "accepts_reference": false,
+                    "lower_bound": true,
+                    "note": "严格晚于该年份；编译器写成 {\"operator\":\"gt\",\"value\":N}"}
+      },
+      "outputs": {
+        "unique_supplier": {"type": "entity", "plan_field": "unique_supplier"},
+        "first_delivery_year": {"type": "int", "plan_field": "first_delivery_year"}
+      },
+      "constraint_param_map": {"recipient": "recipient", "designation": "designation",
+                               "year_gt": "delivery_year"},
+      "cardinality": "one_minimum_year",
+      "verified_by": "task05 ARGMIN 行（dict 界；并列供应商被拒绝）"
+    },
+    "sipri.sum_delivered": {
+      "semantics": "把 SIPRI 登记册中 (recipient, designation[, delivery_year]) 的 Numbers delivered 求和。",
+      "source": "SIPRI",
+      "operation": "SUM_DELIVERED_PROJECT",
+      "params": {
+        "recipient": {"type": "entity", "required": true, "accepts_reference": false},
+        "designation": {"type": "text", "required": true, "accepts_reference": false},
+        "delivery_year": {"type": "int", "required": false, "accepts_reference": false,
+                          "year_literal": true,
+                          "note": "题面直接给出的年份；编译器写成整数字面量"}
+      },
+      "outputs": {
+        "delivered_quantity": {"type": "number", "plan_field": "total_numbers_delivered"}
+      },
+      "constraint_param_map": {"recipient": "recipient", "designation": "designation",
+                               "delivery_year": "delivery_year"},
+      "cardinality": "sum_over_row_set",
+      "verified_by": "task05 P1 系列（0 行 NO_RECORD、多行求和）"
+    },
+    "ucdp.unique_side_b": {
+      "semantics": "在 UCDP 冻结子集的 (country, year) 事件集内取唯一非泛称 B 方行为体。",
+      "source": "UCDP",
+      "operation": "FILTER_UNIQUE_PROJECT",
+      "params": {
+        "country": {"type": "entity", "required": true, "accepts_reference": false},
+        "year": {"type": "int", "required": true, "accepts_reference": true,
+                 "reference_output_type": "int"}
+      },
+      "outputs": {
+        "unique_side_b": {"type": "entity", "plan_field": "unique_non_generic_side_b"}
+      },
+      "constraint_param_map": {"country": "country", "year": "year"},
+      "cardinality": "one_unique_non_generic_value_over_event_set",
+      "verified_by": "task05 UCDP FILTER_UNIQUE 行（0 个 NO_RECORD、≥2 AMBIGUOUS）"
+    },
+    "ucdp.sum_fatalities": {
+      "semantics": "把 UCDP 冻结子集内 (country, year) 事件的 best（最佳估计死亡人数）求和。",
+      "source": "UCDP",
+      "operation": "SUM_BEST_PROJECT",
+      "params": {
+        "country": {"type": "entity", "required": true, "accepts_reference": false},
+        "year": {"type": "int", "required": true, "accepts_reference": true,
+                 "reference_output_type": "int"}
+      },
+      "outputs": {
+        "fatality_total": {"type": "number", "plan_field": "sum_best_fatalities"}
+      },
+      "constraint_param_map": {"country": "country", "year": "year"},
+      "cardinality": "sum_over_event_set",
+      "verified_by": "task05 SUM_BEST 行（0 事件 NO_RECORD）"
+    },
+    "compose.concat": {
+      "semantics": "把若干分量按给定顺序拼成一个字符串（复合答案）。",
+      "source": "EXECUTOR",
+      "operation": "CONCAT",
+      "params": {
+        "items": {"type": "list", "required": true, "min_items": 2, "ordered": true,
+                  "item_types": ["reference", "string_literal"],
+                  "note": "顺序即答案分量顺序；分隔符必须显式写成字面量（如 \"|\"）"}
+      },
+      "inputs_param": "items",
+      "outputs": {
+        "text": {"type": "string_literal", "plan_field": "joined_text"}
+      },
+      "cardinality": "arity_ge_2",
+      "verified_by": "task05 P8a（2011|5553 实测）"
+    }
+  },
+  "ir_reference_format": {"ref_step": "<step id>", "ref_output": "<固定输出名>"},
+  "forbidden_in_ir": ["$variable", "source", "operation", "project", "answer:<type>",
+                      "record_locators", "computed_answers", "joins", "cardinality"],
+  "answer_object": {"required": ["ref_step", "ref_output"],
+                    "note": "answer 类型由被引用输出的注册类型决定，模型不得声明类型"},
+  "coverage_note": "首版只覆盖任务06 已实测的 6 个语义能力；12 条 Gold 计划均可由本集合表达（见 compiler_oracle_summary.json）。"
+}
