@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cape-agent"
+version = "0.1.0"
+description = "Planning and evidence verification for multi-source structured question answering"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/heitaa323/CAPE-Agent"
+
+[tool.setuptools]
+packages = ["cape_agent"]
+
+[tool.setuptools.package-data]
+cape_agent = ["base_prefix.txt", "base_registry.json", "public_capability_policy_v1.txt"]
